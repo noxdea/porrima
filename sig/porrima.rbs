@@ -88,7 +88,11 @@ module Porrima
       attr_accessor old_name: String
       attr_accessor new_name: String
       attr_accessor hunks: Array[Hunk]
-      def self.new: (old_name: String, new_name: String, hunks: Array[Hunk]) -> instance
+      attr_accessor kind: (:added | :modified | :removed | :renamed | :copied)?
+      attr_accessor old_mode: Integer?
+      attr_accessor new_mode: Integer?
+      attr_accessor binary: bool?
+      def self.new: (old_name: String, new_name: String, hunks: Array[Hunk], ?kind: (:added | :modified | :removed | :renamed | :copied)?, ?old_mode: Integer?, ?new_mode: Integer?, ?binary: bool?) -> instance
       def applies?: (String) -> bool
       def apply: (String) -> String
       def revert: (String) -> String

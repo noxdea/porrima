@@ -32,7 +32,7 @@ color, width, truncation, caching, and other display policy to the caller.
 
 - Linear-space Myers diff for lines and inline word or character refinement
 - Context hunks, change statistics, gutter marks, and paired rows
-- Unified diff output with strict patch parsing, application, and reversal
+- Unified diff output with strict patch parsing, application, and reversal, including Git renames and mode changes
 - Three-way merge with structured conflicts, output regions, and immutable resolution
 - Sparse sheet cell changes and ordered slide changes without application dependencies
 - CLI output as unified text or JSON
@@ -135,6 +135,11 @@ file.revert(after)    # => "one\ntwo\n"
 
 Patch application is exact: stale or malformed input raises a Porrima error.
 
+Output from `git diff` and `git format-patch` is accepted as is. Each file also
+has a `kind` (`:added`, `:modified`, `:removed`, `:renamed`, or `:copied`), Integer
+`old_mode` and `new_mode` values when the patch states them, and a `binary` flag.
+Binary changes are reported but cannot be applied.
+
 ### Three-way merge
 
 ```ruby
@@ -168,9 +173,14 @@ porrima merge [options] BASE OURS THEIRS
 porrima apply [options] PATCH [FILE]
 ```
 
+Use `-` in place of one input to read standard input, as in
+`git diff | porrima apply -`.
+
 Diff supports unified output, `--json`, `--quiet`, and `--max-bytes`. Merge
 supports structured JSON or `diff3`/`merge` markers. Apply supports
-`--reverse` and validation-only `--check`.
+`--reverse` and validation-only `--check`. It renames, copies, and changes the
+mode of regular files as a Git patch directs, and validates every file before
+writing the first one.
 
 Exit status is 0 for no diff or conflict, 1 for a diff or conflict, and 2 for
 an error.

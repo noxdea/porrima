@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Parse Git extended patch headers: renames, copies, mode changes, empty files, binary markers, and quoted names. `Patch::FileDiff` gains `kind`, `old_mode`, `new_mode`, and `binary`.
+- Apply Git renames, copies, and mode changes from `porrima apply`, and read `-` as standard input in every command.
+- Accept stripped blank context lines and localized end-of-file markers in patches.
+- Reject a creation patch when the file has content and a deletion patch that would leave content, instead of losing data.
+- Fix `porrima apply` for paths below a directory named `a` or `b`, and for several sections that patch the same file.
+- Fix CLI failures when paths and content both contain non-ASCII text, and in JSON output.
+- Fix merges that joined two lines when one side dropped the final newline and the other appended text.
+- Fix merges that removed two of several equal lines when both sides removed one.
+- Refine inline differences in text with invalid byte sequences instead of raising.
+
 ## 0.3.0 — 2026-09-24
 
 - Add sparse cell and ordered slide difference APIs without application dependencies.
