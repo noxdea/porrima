@@ -63,7 +63,7 @@ module Porrima
       return Result.new([theirs]) if ours == base
 
       base_lines = lines(base)
-      changes = side_changes(base, ours, :ours) + side_changes(base, theirs, :theirs)
+      changes = side_changes(base_lines, lines(ours), :ours) + side_changes(base_lines, lines(theirs), :theirs)
       changes.sort_by! { |change| [change.start, change.finish] }
       sections = []
       cursor = index = 0
@@ -142,14 +142,42 @@ module Porrima
     private_class_method :lines
 
     def side_changes(base, side, name)
-      Porrima.hunks(base, side, context: 0).map do |hunk|
+      Porrima.hunks(base, side, context: 0).reverse.each_with_object([]) do |hunk, changes|
         start = hunk.old_count.zero? ? hunk.old_start : hunk.old_start - 1
-        Change.new(start: start, finish: start + hunk.old_count, replacement: hunk.new_text.lines, side: name)
+        following = changes.last
+        change = slide(base, start, start + hunk.old_count, hunk.new_text.lines, following ? following.start : base.length)
+        if following && change.finish == following.start
+          changes.pop
+          change.finish = following.finish
+          change.replacement += following.replacement
+        end
+        change.side = name
+        changes << change
       end
     end
     private_class_method :side_changes
 
+    # Deleting or inserting one of several equal lines has no unique position.
+    # Both sides must settle on the same one, or a shared change applies twice.
+    def slide(base, start, finish, replacement, limit)
+      if replacement.empty?
+        while finish < limit && base[start] == base[finish]
+          start += 1
+          finish += 1
+        end
+      elsif start == finish
+        while start < limit && replacement.first == base[start]
+          replacement = replacement.rotate
+          start += 1
+        end
+        finish = start
+      end
+      Change.new(start: start, finish: finish, replacement: replacement)
+    end
+    private_class_method :slide
+
     def overlap?(left, right)
+      return true if left.finish == right.start && left.replacement.any? && !left.replacement.last.end_with?("\n")
       left_insert = left.start == left.finish
       right_insert = right.start == right.finish
       return left.start == right.start if left_insert && right_insert

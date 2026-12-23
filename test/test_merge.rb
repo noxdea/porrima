@@ -55,6 +55,21 @@ class MergeTest < Minitest::Test
     assert_equal 2, result.conflicts.first.base_count
   end
 
+  def test_text_appended_after_an_unterminated_line_stays_on_its_own_line
+    [["a\nb", "a\nb\nc\n"], ["a\nb\nc\n", "a\nB"]].each do |ours, theirs|
+      result = Porrima::Merge.three_way(base: "a\nb\n", ours: ours, theirs: theirs)
+      assert_equal 1, result.conflicts.length
+      assert_equal ours.delete_prefix("a\n"), result.conflicts.first.ours
+      assert_equal theirs.delete_prefix("a\n"), result.conflicts.first.theirs
+    end
+  end
+
+  def test_same_deletion_from_a_run_of_equal_lines_applies_once
+    result = Porrima::Merge.three_way(base: "8\n9\n11\n11\n10\n2\n", ours: "9\n11\n10\n2\n", theirs: "8\n9\n11\n10\n1\n2\n")
+    assert_predicate result, :clean?
+    assert_equal "9\n11\n10\n1\n2\n", Porrima::Merge.to_text(result)
+  end
+
   def test_regions_locate_conflict_markers_in_merge_output
     result = separated_conflicts
     lines = Porrima::Merge.to_text(result, style: :merge).lines
