@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 — 2026-12-24
 
 - Add `ignore_whitespace:` to `diff`, `edits`, `hunks`, and `unified`, and `-w`, `-b`, and `--ignore-space-at-eol` to `porrima diff`, with the semantics of `git diff`.
 - Parse Git extended patch headers: renames, copies, mode changes, empty files, binary markers, and quoted names. `Patch::FileDiff` gains `kind`, `old_mode`, `new_mode`, and `binary`.
