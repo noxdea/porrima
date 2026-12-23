@@ -34,6 +34,15 @@ class InlineTest < Minitest::Test
     assert_equal [{kind: :insert, text: new_text}], new_spans.map(&:to_h)
   end
 
+  def test_invalid_byte_sequences_are_preserved
+    %i[word char].each do |granularity|
+      old_spans, new_spans = Porrima::Inline.refine("caf\xE9 old", "caf\xE9 new", granularity: granularity)
+      assert_equal "caf\xE9 old", old_spans.map(&:text).join
+      assert_equal "caf\xE9 new", new_spans.map(&:text).join
+      assert_equal "caf\xE9 ", old_spans.first.text
+    end
+  end
+
   def test_invalid_granularity_is_rejected
     assert_raises(ArgumentError) { Porrima::Inline.refine("a", "b", granularity: :line) }
   end

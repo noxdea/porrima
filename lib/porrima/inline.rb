@@ -19,7 +19,7 @@ module Porrima
 
     def tokenize(text, granularity)
       case granularity
-      when :word then text.scan(/\w+|\s+|./)
+      when :word then text.valid_encoding? ? text.scan(/\w+|\s+|./) : text.chars
       when :char then text.grapheme_clusters
       else raise ArgumentError, "granularity must be :word or :char"
       end
