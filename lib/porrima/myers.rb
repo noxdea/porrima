@@ -3,49 +3,75 @@
 module Porrima
   module_function
 
-  def script(left, right)
-    return right.map { |line| [:insert, line] } if left.empty?
-    return left.map { |line| [:delete, line] } if right.empty?
-    return left.map { |line| [:delete, line] } + right.map { |line| [:insert, line] } unless left.intersect?(right)
-    x, y = bisect(left, right)
+  def common_ends(left, right)
+    limit = [left.length, right.length].min
+    prefix = 0
+    prefix += 1 while prefix < limit && left[prefix] == right[prefix]
+    limit -= prefix
+    suffix = 0
+    suffix += 1 while suffix < limit && left[-suffix - 1] == right[-suffix - 1]
+    [prefix, suffix]
+  end
+  private_class_method :common_ends
+
+  # Appends the edit kinds that turn left into right. Items are interned Integers.
+  def script(left, right, kinds)
+    prefix, suffix = common_ends(left, right)
+    left = left.slice(prefix, left.length - prefix - suffix)
+    right = right.slice(prefix, right.length - prefix - suffix)
+    kinds.concat(Array.new(prefix, :equal))
+    x, y = bisect(left, right) if left.intersect?(right)
     if !x || (x.zero? && y.zero?) || (x == left.length && y == right.length)
-      return left.map { |line| [:delete, line] } + right.map { |line| [:insert, line] }
+      kinds.concat(Array.new(left.length, :delete)).concat(Array.new(right.length, :insert))
+    else
+      script(left[0...x], right[0...y], kinds)
+      script(left[x..], right[y..], kinds)
     end
-    [edits(left[0...x], right[0...y]), edits(left[x..], right[y..])].flatten.map { |edit| [edit.kind, edit.text] }
+    kinds.concat(Array.new(suffix, :equal))
   end
   private_class_method :script
 
+  # Diagonals index both arrays from origin, which keeps every index nonnegative.
   def bisect(left, right)
     n, m = left.length, right.length
     limit = (n + m + 1) / 2
-    forward = {1 => 0}
-    reverse = {1 => 0}
     delta = n - m
     odd = delta.odd?
-    (0..limit).each do |depth|
-      (-depth..depth).step(2) do |k|
-        x = k == -depth || (k != depth && forward.fetch(k - 1, -1) < forward.fetch(k + 1, -1)) ? forward.fetch(k + 1, 0) : forward.fetch(k - 1, 0) + 1
+    origin = limit + delta.abs + 1
+    forward = Array.new(2 * origin + 1)
+    reverse = Array.new(2 * origin + 1)
+    forward[origin + 1] = reverse[origin + 1] = 0
+    depth = 0
+    while depth <= limit
+      k = -depth
+      while k <= depth
+        at = origin + k
+        x = k == -depth || (k != depth && forward[at - 1] < forward[at + 1]) ? forward[at + 1] : forward[at - 1] + 1
         y = x - k
-        while x < n && y < m && x >= 0 && y >= 0 && left[x] == right[y]
+        while x < n && y < m && y >= 0 && left[x] == right[y]
           x += 1
           y += 1
         end
-        forward[k] = x
-        return [x, y] if odd && reverse.key?(delta - k) && x + reverse[delta - k] >= n
+        forward[at] = x
+        return [x, y] if odd && (opposite = reverse[origin + delta - k]) && x + opposite >= n
+        k += 2
       end
-      (-depth..depth).step(2) do |k|
-        x = k == -depth || (k != depth && reverse.fetch(k - 1, -1) < reverse.fetch(k + 1, -1)) ? reverse.fetch(k + 1, 0) : reverse.fetch(k - 1, 0) + 1
+      k = -depth
+      while k <= depth
+        at = origin + k
+        x = k == -depth || (k != depth && reverse[at - 1] < reverse[at + 1]) ? reverse[at + 1] : reverse[at - 1] + 1
         y = x - k
-        while x < n && y < m && x >= 0 && y >= 0 && left[n - x - 1] == right[m - y - 1]
+        while x < n && y < m && y >= 0 && left[n - x - 1] == right[m - y - 1]
           x += 1
           y += 1
         end
-        reverse[k] = x
-        if !odd && forward.key?(delta - k) && forward[delta - k] + x >= n
-          middle_x = forward[delta - k]
-          return [middle_x, middle_x - (delta - k)]
+        reverse[at] = x
+        if !odd && (opposite = forward[origin + delta - k]) && opposite + x >= n
+          return [opposite, opposite - (delta - k)]
         end
+        k += 2
       end
+      depth += 1
     end
     nil
   end

@@ -15,11 +15,11 @@ module Porrima
       end
 
       def apply(text)
-        transform(text, old_name, new_name) { |content, hunk| Porrima.apply(content, hunk) }
+        transform(text, old_name, new_name) { |hunk| [hunk.old_start, hunk.old_count, hunk.old_text, hunk.new_text] }
       end
 
       def revert(text)
-        transform(text, new_name, old_name) { |content, hunk| Porrima.revert(content, hunk) }
+        transform(text, new_name, old_name) { |hunk| [hunk.new_start, hunk.new_count, hunk.new_text, hunk.old_text] }
       end
 
       private
@@ -27,7 +27,9 @@ module Porrima
       def transform(text, source, target)
         raise PatchError, "binary patch is not supported" if binary
         raise PatchError, "new file already has content" if source == NULL_NAME && !text.empty?
-        result = hunks.reverse_each.inject(text) { |content, hunk| yield content, hunk }
+        lines = text.lines
+        hunks.reverse_each { |hunk| Porrima.send(:replace_lines, lines, *yield(hunk)) }
+        result = hunks.empty? ? text : lines.join
         raise PatchError, "deleted file still has content" if target == NULL_NAME && !result.empty?
         result
       rescue ArgumentError => error

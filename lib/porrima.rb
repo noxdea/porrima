@@ -22,18 +22,21 @@ module Porrima
     left = before.is_a?(String) ? before.lines : before
     right = after.is_a?(String) ? after.lines : after
     if (budget || Budget::NONE).exceeded?(left, right)
-      return numbered(left.map { |line| [:delete, line] } + right.map { |line| [:insert, line] })
+      return numbered(Array.new(left.length, :delete).concat(Array.new(right.length, :insert)), left, right)
     end
 
-    prefix = 0
-    prefix += 1 while prefix < left.length && prefix < right.length && left[prefix] == right[prefix]
-    suffix = 0
-    suffix += 1 while suffix < left.length - prefix && suffix < right.length - prefix && left[-suffix - 1] == right[-suffix - 1]
-    a = left.slice(prefix, left.length - prefix - suffix)
-    b = right.slice(prefix, right.length - prefix - suffix)
-    middle = script(a, b)
-    pairs = left.first(prefix).map { |line| [:equal, line] } + middle + (suffix.zero? ? [] : left.last(suffix).map { |line| [:equal, line] })
-    numbered(pairs)
+    prefix, suffix = common_ends(left, right)
+    old_lines = left.slice(prefix, left.length - prefix - suffix)
+    new_lines = right.slice(prefix, right.length - prefix - suffix)
+    kinds = Array.new(prefix, :equal)
+    if old_lines.intersect?(new_lines)
+      # Integers compare faster than lines. A line without a counterpart needs no number of its own.
+      ids = {}
+      script(old_lines.map { |line| ids[line] ||= ids.length }, new_lines.map { |line| ids.fetch(line, -1) }, kinds)
+    else
+      kinds.concat(Array.new(old_lines.length, :delete), Array.new(new_lines.length, :insert))
+    end
+    numbered(kinds.concat(Array.new(suffix, :equal)), left, right)
   end
 
   def revert(text, hunk)
@@ -46,9 +49,10 @@ module Porrima
 
   def identical?(before, after) = before == after
 
-  def numbered(pairs)
+  def numbered(kinds, left, right)
     old_line = new_line = 1
-    pairs.map do |kind, text|
+    kinds.map do |kind|
+      text = kind == :insert ? right[new_line - 1] : left[old_line - 1]
       edit = Edit.new(kind: kind, old_line: old_line, new_line: new_line, text: text)
       old_line += 1 unless kind == :insert
       new_line += 1 unless kind == :delete
@@ -57,12 +61,17 @@ module Porrima
   end
   private_class_method :numbered
 
-  def replace_hunk(text, start_line, count, expected, replacement)
+  def replace_hunk(text, *change)
     lines = text.lines
-    start = count.zero? ? start_line : start_line - 1
-    raise ArgumentError, "hunk no longer applies" unless lines.slice(start, count)&.join == expected
-    lines[start, count] = replacement.lines
+    replace_lines(lines, *change)
     lines.join
   end
   private_class_method :replace_hunk
+
+  def replace_lines(lines, start_line, count, expected, replacement)
+    start = count.zero? ? start_line : start_line - 1
+    raise ArgumentError, "hunk no longer applies" unless lines.slice(start, count)&.join == expected
+    lines[start, count] = replacement.lines
+  end
+  private_class_method :replace_lines
 end

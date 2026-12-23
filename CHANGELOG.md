@@ -11,6 +11,7 @@
 - Fix merges that joined two lines when one side dropped the final newline and the other appended text.
 - Fix merges that removed two of several equal lines when both sides removed one.
 - Refine inline differences in text with invalid byte sequences instead of raising.
+- Compare interned lines during the Myers search, and apply every hunk of a file in one pass.
 
 ## 0.3.0 — 2026-09-24
 
