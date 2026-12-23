@@ -58,7 +58,7 @@ class PatchTest < Minitest::Test
   end
 
   def test_accepts_stripped_blank_context_localized_marker_and_undecodable_heading
-    patch = "--- a/f\n+++ b/f\n@@ -1,3 +1,3 @@ caf\xE9\n one\n\n-old\n\\ ファイル末尾に改行がありません\n+new\n"
+    patch = "--- a/f\n+++ b/f\n@@ -1,3 +1,3 @@ r\xE9sum\xE9\n one\n\n-old\n\\ ファイル末尾に改行がありません\n+new\n"
     assert_equal "one\n\nnew\n", Porrima::Patch.parse(patch).first.apply("one\n\nold")
   end
 

@@ -36,10 +36,10 @@ class InlineTest < Minitest::Test
 
   def test_invalid_byte_sequences_are_preserved
     %i[word char].each do |granularity|
-      old_spans, new_spans = Porrima::Inline.refine("caf\xE9 old", "caf\xE9 new", granularity: granularity)
-      assert_equal "caf\xE9 old", old_spans.map(&:text).join
-      assert_equal "caf\xE9 new", new_spans.map(&:text).join
-      assert_equal "caf\xE9 ", old_spans.first.text
+      old_spans, new_spans = Porrima::Inline.refine("r\xE9sum\xE9 old", "r\xE9sum\xE9 new", granularity: granularity)
+      assert_equal "r\xE9sum\xE9 old", old_spans.map(&:text).join
+      assert_equal "r\xE9sum\xE9 new", new_spans.map(&:text).join
+      assert_equal "r\xE9sum\xE9 ", old_spans.first.text
     end
   end
 
