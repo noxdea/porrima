@@ -1,6 +1,7 @@
 module Porrima
   VERSION: String
   type lines = String | Array[String]
+  type whitespace = :all | :amount | :trailing
   type kind = :equal | :delete | :insert
   type merge_choice = :ours | :theirs | :base | :ours_then_theirs | :theirs_then_ours | String | Array[String]
 
@@ -70,7 +71,7 @@ module Porrima
 
   # Finish lazy fields on the producing thread before sharing an instance.
   class Diff
-    def initialize: (lines, lines, ?context: Integer, ?budget: Budget?) -> void
+    def initialize: (lines, lines, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> void
     def edits: () -> Array[Edit]
     def hunks: () -> Array[Hunk]
     def marks: () -> Array[Mark]
@@ -159,10 +160,10 @@ module Porrima
     def self.slides: (Array[untyped] before, Array[untyped] after) ?{ (untyped) -> untyped } -> Array[SlideChange]
   end
 
-  def self.diff: (lines, lines, ?context: Integer, ?budget: Budget?) -> Diff
-  def self.edits: (lines, lines, ?budget: Budget?) -> Array[Edit]
-  def self.hunks: (lines, lines, ?context: Integer, ?budget: Budget?) -> Array[Hunk]
-  def self.unified: (lines, lines, ?old_name: String, ?new_name: String, ?context: Integer, ?budget: Budget?) -> String
+  def self.diff: (lines, lines, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Diff
+  def self.edits: (lines, lines, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Array[Edit]
+  def self.hunks: (lines, lines, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Array[Hunk]
+  def self.unified: (lines, lines, ?old_name: String, ?new_name: String, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> String
   def self.revert: (String, Hunk) -> String
   def self.apply: (String, Hunk) -> String
   def self.identical?: (lines, lines) -> bool

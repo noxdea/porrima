@@ -116,6 +116,24 @@ Use `hunk_at(new_line:)` or `mark_at(new_line:)` for position lookup,
 `Diff` snapshots its inputs and lazily memoizes these collections. Finish the
 fields needed by another thread on the producing thread before sharing it.
 
+### Whitespace
+
+Reindented code hides the lines that matter. `ignore_whitespace:` leaves them
+out of the comparison:
+
+```ruby
+Porrima.diff(before, after, ignore_whitespace: :all)
+```
+
+| Value | Like `git diff` | Lines are equal when they differ only in |
+| --- | --- | --- |
+| `:all` | `-w` | Any whitespace |
+| `:amount` | `-b` | The amount of whitespace, and whitespace at the end |
+| `:trailing` | `--ignore-space-at-eol` | Whitespace at the end, including a carriage return |
+
+Equal edits hold the new text, and equal rows hold both. As with Git, such a hunk
+does not apply to a text whose whitespace differs from it.
+
 ### Inline diff
 
 ```ruby
@@ -176,7 +194,8 @@ porrima apply [options] PATCH [FILE]
 Use `-` in place of one input to read standard input, as in
 `git diff | porrima apply -`.
 
-Diff supports unified output, `--json`, `--quiet`, and `--max-bytes`. Merge
+Diff supports unified output, `--json`, `--quiet`, and `--max-bytes`. `-w`, `-b`,
+and `--ignore-space-at-eol` ignore whitespace as `git diff` does. Merge
 supports structured JSON or `diff3`/`merge` markers. Apply supports
 `--reverse` and validation-only `--check`. It renames, copies, and changes the
 mode of regular files as a Git patch directs, and validates every file before

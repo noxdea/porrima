@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `ignore_whitespace:` to `diff`, `edits`, `hunks`, and `unified`, and `-w`, `-b`, and `--ignore-space-at-eol` to `porrima diff`, with the semantics of `git diff`.
 - Parse Git extended patch headers: renames, copies, mode changes, empty files, binary markers, and quoted names. `Patch::FileDiff` gains `kind`, `old_mode`, `new_mode`, and `binary`.
 - Apply Git renames, copies, and mode changes from `porrima apply`, and read `-` as standard input in every command.
 - Accept stripped blank context lines and localized end-of-file markers in patches.

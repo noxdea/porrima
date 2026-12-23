@@ -2,19 +2,19 @@
 
 module Porrima
   class Diff
-    def initialize(before, after, context: 3, budget: nil)
+    def initialize(before, after, context: 3, budget: nil, ignore_whitespace: nil)
       @before = snapshot(before)
       @after = snapshot(after)
       @context = context
-      @budget = budget
+      @options = {budget: budget, ignore_whitespace: ignore_whitespace}.compact.freeze
       @memo = {}
       freeze
     end
 
-    def edits = @memo[:edits] ||= Porrima.edits(@before, @after, budget: @budget).each(&:freeze).freeze
+    def edits = @memo[:edits] ||= Porrima.edits(@before, @after, **@options).each(&:freeze).freeze
 
     def hunks
-      @memo[:hunks] ||= Porrima.hunks(@before, @after, context: @context, budget: @budget).each do |hunk|
+      @memo[:hunks] ||= Porrima.hunks(@before, @after, context: @context, **@options).each do |hunk|
         hunk.edits.each(&:freeze).freeze
         hunk.freeze
       end.freeze
@@ -48,10 +48,12 @@ module Porrima
       end
     end
 
-    def empty? = Porrima.identical?(@before, @after)
+    def empty?
+      Porrima.identical?(@before, @after) || @options.key?(:ignore_whitespace) && edits.all? { |edit| edit.kind == :equal }
+    end
 
     def to_unified(old_name: "a/file", new_name: "b/file")
-      Porrima.unified(@before, @after, old_name: old_name, new_name: new_name, context: @context, budget: @budget)
+      Porrima.unified(@before, @after, old_name: old_name, new_name: new_name, context: @context, **@options)
     end
 
     def to_h
@@ -67,7 +69,7 @@ module Porrima
     end
 
     def build_marks
-      Porrima.hunks(@before, @after, context: 0, budget: @budget).map do |hunk|
+      Porrima.hunks(@before, @after, context: 0, **@options).map do |hunk|
         insertions = hunk.edits.count { |edit| edit.kind == :insert }
         deletions = hunk.edits.count { |edit| edit.kind == :delete }
         kind = insertions.positive? ? (deletions.positive? ? :modified : :added) : :removed
@@ -78,10 +80,12 @@ module Porrima
     def build_rows
       result = []
       index = 0
+      old_lines = @before.is_a?(String) ? @before.lines : @before if @options.key?(:ignore_whitespace)
       while index < edits.length
         edit = edits[index]
         if edit.kind == :equal
-          result << Row.new(kind: :equal, old_line: edit.old_line, new_line: edit.new_line, old_text: edit.text, new_text: edit.text).freeze
+          old_text = old_lines ? old_lines[edit.old_line - 1] : edit.text
+          result << Row.new(kind: :equal, old_line: edit.old_line, new_line: edit.new_line, old_text: old_text, new_text: edit.text).freeze
           index += 1
           next
         end

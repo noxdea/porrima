@@ -4,6 +4,7 @@ require_relative "porrima/version"
 require_relative "porrima/errors"
 require_relative "porrima/edit"
 require_relative "porrima/budget"
+require_relative "porrima/whitespace"
 require_relative "porrima/myers"
 require_relative "porrima/hunks"
 require_relative "porrima/unified"
@@ -16,15 +17,19 @@ require_relative "porrima/structured"
 module Porrima
   module_function
 
-  def diff(before, after, context: 3, budget: nil) = Diff.new(before, after, context: context, budget: budget)
+  def diff(before, after, context: 3, budget: nil, ignore_whitespace: nil)
+    Diff.new(before, after, context: context, budget: budget, ignore_whitespace: ignore_whitespace)
+  end
 
-  def edits(before, after, budget: nil)
-    left = before.is_a?(String) ? before.lines : before
-    right = after.is_a?(String) ? after.lines : after
+  # With ignore_whitespace, an equal edit holds the new side's text.
+  def edits(before, after, budget: nil, ignore_whitespace: nil)
+    old_texts = left = before.is_a?(String) ? before.lines : before
+    new_texts = right = after.is_a?(String) ? after.lines : after
     if (budget || Budget::NONE).exceeded?(left, right)
       return numbered(Array.new(left.length, :delete).concat(Array.new(right.length, :insert)), left, right)
     end
 
+    left, right = [left, right].map { |lines| Whitespace.strip(lines, ignore_whitespace) } if ignore_whitespace
     prefix, suffix = common_ends(left, right)
     old_lines = left.slice(prefix, left.length - prefix - suffix)
     new_lines = right.slice(prefix, right.length - prefix - suffix)
@@ -36,7 +41,7 @@ module Porrima
     else
       kinds.concat(Array.new(old_lines.length, :delete), Array.new(new_lines.length, :insert))
     end
-    numbered(kinds.concat(Array.new(suffix, :equal)), left, right)
+    numbered(kinds.concat(Array.new(suffix, :equal)), old_texts, new_texts)
   end
 
   def revert(text, hunk)
@@ -52,7 +57,7 @@ module Porrima
   def numbered(kinds, left, right)
     old_line = new_line = 1
     kinds.map do |kind|
-      text = kind == :insert ? right[new_line - 1] : left[old_line - 1]
+      text = kind == :delete ? left[old_line - 1] : right[new_line - 1]
       edit = Edit.new(kind: kind, old_line: old_line, new_line: new_line, text: text)
       old_line += 1 unless kind == :insert
       new_line += 1 unless kind == :delete

@@ -24,6 +24,9 @@ module Porrima
       parser = OptionParser.new do |command|
         command.banner = "Usage: porrima [diff] [options] OLD NEW"
         command.on("-u", "--unified N", Integer) { |value| options[:context] = value }
+        command.on("-w", "--ignore-all-space") { options[:ignore_whitespace] = :all }
+        command.on("-b", "--ignore-space-change") { options[:ignore_whitespace] = :amount }
+        command.on("--ignore-space-at-eol") { options[:ignore_whitespace] = :trailing }
         command.on("--json") { options[:json] = true }
         command.on("-q", "--quiet") { options[:quiet] = true }
         command.on("--max-bytes N", Integer) { |value| options[:max_bytes] = value }
@@ -34,7 +37,7 @@ module Porrima
       raise OptionParser::MissingArgument, "OLD NEW" unless arguments.length == 2
       budget = Budget.new(max_bytes: options[:max_bytes], on_exceeded: :raise)
       before, after = read_inputs(arguments, input, options[:max_bytes])
-      result = Porrima.diff(before, after, context: options[:context], budget: budget)
+      result = Porrima.diff(before, after, context: options[:context], budget: budget, ignore_whitespace: options[:ignore_whitespace])
       unless options[:quiet]
         output.puts JSON.generate(result.to_h) if options[:json]
         output << result.to_unified(old_name: label(arguments[0]), new_name: label(arguments[1])) unless options[:json] || result.empty?

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Porrima
-  def hunks(before, after, context: 3, budget: nil)
+  def hunks(before, after, context: 3, budget: nil, ignore_whitespace: nil)
     raise ArgumentError, "context must be nonnegative" unless context.is_a?(Integer) && context >= 0
-    changes = edits(before, after, budget: budget)
+    changes = edits(before, after, budget: budget, ignore_whitespace: ignore_whitespace)
     ranges = []
     changes.each_with_index do |edit, index|
       next if edit.kind == :equal

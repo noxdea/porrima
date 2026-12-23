@@ -42,6 +42,18 @@ class CLITest < Minitest::Test
     refute_includes output, "\e["
   end
 
+  def test_diff_ignores_whitespace_on_request
+    old = path("old", "a b\n")
+    new = path("new", "a  b\n")
+    longer = path("longer", "  a b\nc\n")
+    assert_equal 1, run_cli(old, new).first
+    assert_equal [0, "", ""], run_cli("-b", old, new)
+    assert_equal 1, run_cli("--ignore-space-at-eol", old, new).first
+    code, output, = run_cli("-w", old, longer)
+    assert_equal 1, code
+    assert_equal ["   a b\n", "+c\n"], output.lines.last(2)
+  end
+
   def test_missing_file_and_budget_errors_exit_two
     code, _, error = run_cli(path("missing"), path("also-missing"))
     assert_equal 2, code
