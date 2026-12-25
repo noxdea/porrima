@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Report a conflict when the two sides change lines next to each other, as Git does. Such merges came out clean, even
+  when one side added a line after text that the other side had replaced or removed
+
 ## 0.3.1 — 2026-12-24
 
 - Add `ignore_whitespace:` to `diff`, `edits`, `hunks`, and `unified`, and `-w`, `-b`, and `--ignore-space-at-eol` to `porrima diff`, with the semantics of `git diff`.
