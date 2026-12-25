@@ -176,15 +176,8 @@ module Porrima
     end
     private_class_method :slide
 
-    def overlap?(left, right)
-      return true if left.finish == right.start && left.replacement.any? && !left.replacement.last.end_with?("\n")
-      left_insert = left.start == left.finish
-      right_insert = right.start == right.finish
-      return left.start == right.start if left_insert && right_insert
-      return right.start < left.finish && right.start > left.start if right_insert
-      return left.start < right.finish && left.start > right.start if left_insert
-      left.start < right.finish && right.start < left.finish
-    end
+    # Changes that only touch count too, as in Git: each side made its change next to text the other side replaced.
+    def overlap?(left, right) = left.start <= right.finish && right.start <= left.finish
     private_class_method :overlap?
 
     def project(base, first, last, changes)

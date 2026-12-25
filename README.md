@@ -177,6 +177,9 @@ Porrima::Merge.to_resolved_text(resolved) # => "ours\n"
 Porrima::Merge.conflict_inline(merge.conflicts.first)
 ```
 
+As in Git, changes conflict when they overlap or touch: at least one unchanged line
+has to lie between a change of ours and a change of theirs.
+
 `resolve` accepts `:ours`, `:theirs`, `:base`, `:ours_then_theirs`,
 `:theirs_then_ours`, a replacement string, or an array of replacement strings.
 It returns a new result and leaves the source result unchanged. Use `resolve_all`

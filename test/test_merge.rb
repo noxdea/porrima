@@ -49,6 +49,18 @@ class MergeTest < Minitest::Test
     refute_predicate deleted, :clean?
   end
 
+  def test_changes_to_neighboring_lines_conflict_as_in_git
+    {
+      "each side replaces one of two lines" => ["d\ne\n", "C\ne\n", "d\nH\n"],
+      "one side adds after a line that the other replaces" => ["a\nd\n", "a\nd\nA\n", "a\nE\n"],
+      "one side adds after a line that the other removes" => ["a\nb\nc\n", "a\nb\nX\nc\n", "a\nc\n"]
+    }.each do |name, (base, ours, theirs)|
+      assert_equal 1, Porrima::Merge.three_way(base: base, ours: ours, theirs: theirs).conflicts.length, name
+    end
+    apart = Porrima::Merge.three_way(base: "a\nb\nc\n", ours: "A\nb\nc\n", theirs: "a\nb\nC\n")
+    assert_equal "A\nb\nC\n", Porrima::Merge.to_resolved_text(apart)
+  end
+
   def test_adjacent_conflicting_lines_share_one_conflict
     result = Porrima::Merge.three_way(base: "a\nb\n", ours: "x\nu\n", theirs: "y\nv\n")
     assert_equal 1, result.conflicts.length
