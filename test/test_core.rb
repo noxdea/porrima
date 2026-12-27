@@ -25,10 +25,10 @@ class CoreTest < Minitest::Test
 
   def test_finds_moved_blocks_without_a_quadratic_search
     lines = Array.new(20_000) { |index| "line #{index}\n" }
-    started = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+    started = Process.times.utime
     kinds = Porrima.edits(lines, lines.rotate(5_000)).map(&:kind).tally
     assert_equal({equal: 15_000, insert: 5_000, delete: 5_000}, kinds)
-    assert_operator Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - started, :<, 1.5
+    assert_operator Process.times.utime - started, :<, 1.5
     mixed = lines.first(3_000).flat_map { |line| [line, "end\n", "\n"] }
     assert_equal 3_000, Porrima.edits(mixed, mixed.rotate(3_000)).count { |edit| edit.kind == :insert }
   end
