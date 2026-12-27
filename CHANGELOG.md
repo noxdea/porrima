@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 0.3.2 — 2026-12-28
 
 - Report a conflict when the two sides change lines next to each other, as Git does. Such merges came out clean, even
   when one side added a line after text that the other side had replaced or removed
