@@ -4,6 +4,9 @@
 
 - Report a conflict when the two sides change lines next to each other, as Git does. Such merges came out clean, even
   when one side added a line after text that the other side had replaced or removed
+- Place changes where `git diff` does. An added method no longer starts with the `end` of the one before it, and merges
+  agree with `git merge-file` in more cases
+- Compare changed files up to five times as fast, and texts with large moved blocks in milliseconds instead of seconds
 
 ## 0.3.1 — 2026-12-24
 

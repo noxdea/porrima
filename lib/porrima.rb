@@ -6,6 +6,7 @@ require_relative "porrima/edit"
 require_relative "porrima/budget"
 require_relative "porrima/whitespace"
 require_relative "porrima/myers"
+require_relative "porrima/placement"
 require_relative "porrima/hunks"
 require_relative "porrima/unified"
 require_relative "porrima/diff"
@@ -30,19 +31,48 @@ module Porrima
     end
 
     left, right = [left, right].map { |lines| Whitespace.strip(lines, ignore_whitespace) } if ignore_whitespace
+    numbered(Placement.adjust(kinds(left, right), left, right, old_texts, new_texts), old_texts, new_texts)
+  end
+
+  # The kinds of a shortest list of edits.
+  def kinds(left, right)
     prefix, suffix = common_ends(left, right)
     old_lines = left.slice(prefix, left.length - prefix - suffix)
     new_lines = right.slice(prefix, right.length - prefix - suffix)
     kinds = Array.new(prefix, :equal)
     if old_lines.intersect?(new_lines)
-      # Integers compare faster than lines. A line without a counterpart needs no number of its own.
-      ids = {}
-      script(old_lines.map { |line| ids[line] ||= ids.length }, new_lines.map { |line| ids.fetch(line, -1) }, kinds)
+      kinds.concat(matched(old_lines, new_lines))
     else
       kinds.concat(Array.new(old_lines.length, :delete), Array.new(new_lines.length, :insert))
     end
-    numbered(kinds.concat(Array.new(suffix, :equal)), old_texts, new_texts)
+    kinds.concat(Array.new(suffix, :equal))
   end
+  private_class_method :kinds
+
+  # Leaves the lines without a counterpart out of the search, which they only slow down.
+  def matched(old_lines, new_lines)
+    ids = {} # Integers compare faster than lines.
+    new_lines.each { |line| ids[line] ||= ids.length }
+    old_ids = old_lines.map { |line| ids[line] }
+    known = {}
+    old_ids.each { |id| known[id] = true if id }
+    new_ids = new_lines.map { |line| ids[line] }.map { |id| id if known[id] }
+    old_at = new_at = 0
+    result = []
+    script(old_ids.compact, new_ids.compact, []).each do |kind|
+      unless kind == :insert
+        old_at += 1 and result << :delete until old_ids[old_at]
+        old_at += 1
+      end
+      unless kind == :delete
+        new_at += 1 and result << :insert until new_ids[new_at]
+        new_at += 1
+      end
+      result << kind
+    end
+    result.concat(Array.new(old_ids.length - old_at, :delete), Array.new(new_ids.length - new_at, :insert))
+  end
+  private_class_method :matched
 
   def revert(text, hunk)
     replace_hunk(text, hunk.new_start, hunk.new_count, hunk.new_text, hunk.old_text)
