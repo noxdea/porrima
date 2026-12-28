@@ -80,7 +80,7 @@ module Porrima
     def hunk_at: (new_line: Integer) -> Hunk?
     def mark_at: (new_line: Integer) -> Mark?
     def empty?: () -> bool
-    def to_unified: (?old_name: String, ?new_name: String) -> String
+    def to_unified: (?old_name: String, ?new_name: String, ?heading: (Regexp | true)?) -> String
     def to_h: () -> Hash[Symbol, untyped]
   end
 
@@ -163,7 +163,7 @@ module Porrima
   def self.diff: (lines, lines, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Diff
   def self.edits: (lines, lines, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Array[Edit]
   def self.hunks: (lines, lines, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> Array[Hunk]
-  def self.unified: (lines, lines, ?old_name: String, ?new_name: String, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?) -> String
+  def self.unified: (lines, lines, ?old_name: String, ?new_name: String, ?context: Integer, ?budget: Budget?, ?ignore_whitespace: whitespace?, ?heading: (Regexp | true)?) -> String
   def self.revert: (String, Hunk) -> String
   def self.apply: (String, Hunk) -> String
   def self.identical?: (lines, lines) -> bool

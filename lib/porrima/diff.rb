@@ -52,8 +52,8 @@ module Porrima
       Porrima.identical?(@before, @after) || @options.key?(:ignore_whitespace) && edits.all? { |edit| edit.kind == :equal }
     end
 
-    def to_unified(old_name: "a/file", new_name: "b/file")
-      Porrima.unified(@before, @after, old_name: old_name, new_name: new_name, context: @context, **@options)
+    def to_unified(old_name: "a/file", new_name: "b/file", heading: nil)
+      Porrima.unified(@before, @after, old_name: old_name, new_name: new_name, context: @context, heading: heading, **@options)
     end
 
     def to_h

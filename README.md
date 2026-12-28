@@ -112,6 +112,9 @@ the decks' source text with `Porrima.diff`.
 
 Use `hunk_at(new_line:)` or `mark_at(new_line:)` for position lookup,
 `to_unified` for interoperable text, and `to_h` for serialization.
+`to_unified(heading: true)` names the function around each hunk by the rule of
+`git diff`, the last line that starts with a letter. For other rules, pass a
+pattern such as `/^\s*def /`. The first group, if any, is the text to show.
 
 `Diff` snapshots its inputs and lazily memoizes these collections. Finish the
 fields needed by another thread on the producing thread before sharing it.
@@ -197,7 +200,8 @@ porrima apply [options] PATCH [FILE]
 Use `-` in place of one input to read standard input, as in
 `git diff | porrima apply -`.
 
-Diff supports unified output, `--json`, `--quiet`, and `--max-bytes`. `-w`, `-b`,
+Diff supports unified output, `--json`, `--quiet`, and `--max-bytes`. `-p` names
+the function around each hunk, and `-F PATTERN` chooses the lines that count. `-w`, `-b`,
 and `--ignore-space-at-eol` ignore whitespace as `git diff` does. Merge
 supports structured JSON or `diff3`/`merge` markers. Apply supports
 `--reverse` and validation-only `--check`. It renames, copies, and changes the

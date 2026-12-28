@@ -24,6 +24,8 @@ module Porrima
       parser = OptionParser.new do |command|
         command.banner = "Usage: porrima [diff] [options] OLD NEW"
         command.on("-u", "--unified N", Integer) { |value| options[:context] = value }
+        command.on("-p", "--show-function") { options[:heading] ||= true }
+        command.on("-F", "--show-function-line PATTERN", Regexp) { |value| options[:heading] = value }
         command.on("-w", "--ignore-all-space") { options[:ignore_whitespace] = :all }
         command.on("-b", "--ignore-space-change") { options[:ignore_whitespace] = :amount }
         command.on("--ignore-space-at-eol") { options[:ignore_whitespace] = :trailing }
@@ -40,7 +42,7 @@ module Porrima
       result = Porrima.diff(before, after, context: options[:context], budget: budget, ignore_whitespace: options[:ignore_whitespace])
       unless options[:quiet]
         output.puts JSON.generate(result.to_h) if options[:json]
-        output << result.to_unified(old_name: label(arguments[0]), new_name: label(arguments[1])) unless options[:json] || result.empty?
+        output << result.to_unified(old_name: label(arguments[0]), new_name: label(arguments[1]), heading: options[:heading]) unless options[:json] || result.empty?
       end
       result.empty? ? 0 : 1
     end

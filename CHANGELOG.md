@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Name the function around each hunk after its line numbers, as `git diff` does: `-p` or `-F PATTERN` for `porrima diff`, and `heading:` for `unified` and `Diff#to_unified`.
+
 ## 0.3.2 — 2026-12-28
 
 - Report a conflict when the two sides change lines next to each other, as Git does. Such merges came out clean, even

@@ -50,4 +50,18 @@ class DiffTest < Minitest::Test
     assert_predicate diff.edits, :frozen?
     assert_predicate diff.edits.first, :frozen?
   end
+
+  def test_unified_headings
+    header = ->(before, after, **options) { Porrima.unified(before, after, context: 0, **options).lines[2].chomp.split(" @@", 2).last }
+    assert_equal " _a", header.call("_a  \r\n  b\n", "_a  \r\n  c\n", heading: true)
+    assert_equal "", header.call("a\n", "b\n", heading: true)
+    assert_equal " a", header.call("a\n", "a\nb\n", heading: true)
+    assert_equal " a", header.call(%W[a\n \xFF\n], %W[a\n b\n], heading: true)
+    long = "x" * 79
+    assert_equal " #{long}", header.call("#{long}é\n 1\n", "#{long}é\n 2\n", heading: true)
+    assert_equal " 日本", header.call("# 日本\n\xFF\n1\n", "# 日本\n\xFF\n2\n", heading: /\A# (\p{Han}+)/)
+    diff = Porrima.diff("def a\n  1\n", "def a\n  2\n", context: 0)
+    assert_includes diff.to_unified(heading: true), "@@ -2,1 +2,1 @@ def a\n"
+    assert_equal "def a\n  2\n", Porrima::Patch.parse(diff.to_unified(heading: true)).first.apply("def a\n  1\n")
+  end
 end

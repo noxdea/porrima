@@ -26,6 +26,17 @@ class CLITest < Minitest::Test
     location
   end
 
+  def test_diff_names_the_function_of_each_hunk
+    text = "class A\n  def one\n    1\n    2\n    3\n  end\n\n  def two\n    4\n  end\nend\n"
+    old, new = path("old", text), path("new", text.sub("3", "30").sub("4", "40"))
+    headers = ->(*options) { run_cli(*options, "-u", "0", old, new)[1].lines(chomp: true).grep(/\A@@/).map { |line| line[/ @@\K.*/] } }
+    assert_equal ["", ""], headers.call
+    assert_equal [" class A", " class A"], headers.call("-p")
+    assert_equal ["   def one", "   def two"], headers.call("-F", "^ *def ")
+    assert_equal [" one", " two"], headers.call("-p", "-F", "def (\\w+)")
+    assert_equal 2, run_cli("-F", "(", old, new).first
+  end
+
   def test_diff_exit_codes_json_quiet_and_plain_output
     old = path("old", "one\n")
     same = path("same", "one\n")
