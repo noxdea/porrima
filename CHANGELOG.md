@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Name the function around each hunk after its line numbers, as `git diff` does: `-p` or `-F PATTERN` for `porrima diff`, and `heading:` for `unified` and `Diff#to_unified`.
+- Place changes next to a form feed or vertical tab where `git diff` does. Git counts such a line as text, not as a blank one.
 
 ## 0.3.2 — 2026-12-28
 

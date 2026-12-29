@@ -64,4 +64,47 @@ class DiffTest < Minitest::Test
     assert_includes diff.to_unified(heading: true), "@@ -2,1 +2,1 @@ def a\n"
     assert_equal "def a\n  2\n", Porrima::Patch.parse(diff.to_unified(heading: true)).first.apply("def a\n  1\n")
   end
+
+  def test_lookups_agree_with_the_lines_of_each_hunk
+    random = Random.new(3)
+    300.times do
+      before = Array.new(random.rand(0..14)) { "#{random.rand(6)}\n" }
+      after = before.reject { random.rand(5).zero? }.flat_map { |line| random.rand(5).zero? ? [line, "new\n"] : [line] }
+      diff = Porrima.diff(before.join, after.join, context: random.rand(0..2))
+      changed = diff.edits.select { |edit| edit.kind == :insert }.map(&:new_line)
+      (0..after.length + 1).each do |line|
+        hunks = diff.hunks.select { |entry| entry.new_count.zero? ? line == [entry.new_start, 1].max : (entry.new_start...entry.new_start + entry.new_count).cover?(line) }
+        # Lines can disappear on both sides of a line.
+        hunks.empty? ? assert_nil(diff.hunk_at(new_line: line)) : assert_includes(hunks, diff.hunk_at(new_line: line))
+        mark = diff.mark_at(new_line: line)
+        assert_equal changed.include?(line), !mark.nil? && mark.kind != :removed, [before, after, line].inspect
+      end
+      assert_equal diff.stat.insertions, diff.marks.reject { |mark| mark.kind == :removed }.sum(&:count)
+      assert_equal [before, after], [diff.rows.filter_map(&:old_text), diff.rows.filter_map(&:new_text)]
+      assert_equal [(1..before.length).to_a, (1..after.length).to_a], [diff.rows.filter_map(&:old_line), diff.rows.filter_map(&:new_line)]
+      assert_equal diff.rows.map { |row| row.old_line ? (row.new_line ? (row.kind == :equal ? :equal : :modified) : :removed) : :added }, diff.rows.map(&:kind)
+    end
+  end
+
+  def test_arrays_of_lines_and_headings_without_text
+    before, after = ["a\n", " b\n"], ["a\n", "b\n"]
+    diff = Porrima.diff(before, after, ignore_whitespace: :all)
+    assert_empty diff
+    assert_equal [["a\n", "a\n"], [" b\n", "b\n"]], diff.rows.map { |row| [row.old_text, row.new_text] }
+    headings = [/(x?)/, / (b)/].map { |pattern| Porrima.unified([" b\n", "1\n"], [" b\n", "2\n"], context: 0, heading: pattern).lines[2].chomp }
+    assert_equal ["@@ -2,1 +2,1 @@", "@@ -2,1 +2,1 @@ b"], headings
+  end
+
+  def test_the_hash_holds_every_view
+    diff = Porrima.diff("a\nb\n", "a\nc\nd\n", context: 0)
+    edits = [{kind: :delete, old_line: 2, new_line: 2, text: "b\n"}, {kind: :insert, old_line: 3, new_line: 2, text: "c\n"}, {kind: :insert, old_line: 3, new_line: 3, text: "d\n"}]
+    assert_equal({
+      version: 1, edits: [{kind: :equal, old_line: 1, new_line: 1, text: "a\n"}, *edits], hunks: [{old_start: 2, old_count: 1, new_start: 2, new_count: 2, edits: edits}],
+      stat: {insertions: 2, deletions: 1, hunks: 1}, marks: [{new_line: 2, kind: :modified, count: 2}],
+      rows: [{kind: :equal, old_line: 1, new_line: 1, old_text: "a\n", new_text: "a\n"}, {kind: :modified, old_line: 2, new_line: 2, old_text: "b\n", new_text: "c\n"}, {kind: :added, old_line: nil, new_line: 3, old_text: nil, new_text: "d\n"}]
+    }, diff.to_h)
+    [diff.hunks, diff.marks, diff.rows, diff.stat, diff.hunks[0], diff.hunks[0].edits, diff.marks[0], diff.rows[0]].each { |value| assert_predicate value, :frozen? }
+    assert_equal "context must be nonnegative", assert_raises(ArgumentError) { Porrima.hunks("a", "b", context: -1) }.message
+    assert_raises(ArgumentError) { Porrima.hunks("a", "b", context: 1.0) }
+  end
 end

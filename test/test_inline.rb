@@ -46,4 +46,19 @@ class InlineTest < Minitest::Test
   def test_invalid_granularity_is_rejected
     assert_raises(ArgumentError) { Porrima::Inline.refine("a", "b", granularity: :line) }
   end
+
+  def test_words_spaces_and_signs_are_compared_one_by_one
+    spans = ->(old, new, **options) { Porrima::Inline.refine(old, new, **options).map { |side| side.map { |span| [span.kind, span.text] } } }
+    assert_equal [[[:equal, "a"], [:delete, "  "], [:equal, "(b)"]], [[:equal, "a"], [:insert, " "], [:equal, "(b)"]]], spans.call("a  (b)", "a (b)")
+    assert_equal [[[:equal, "x"], [:delete, "+="], [:equal, "y"]], [[:equal, "x"], [:insert, "-"], [:equal, "y"]]], spans.call("x+=y", "x-y")
+    assert_equal [[[:delete, "foo"], [:equal, " bar"]], [[:insert, "food"], [:equal, " bar"]]], spans.call("foo bar", "food bar")
+    assert_equal [[[:equal, "foo bar"]], [[:equal, "foo"], [:insert, "d"], [:equal, " bar"]]], spans.call("foo bar", "food bar", granularity: :char)
+    assert_equal [[[:equal, "a"]], [[:equal, "a"]]], spans.call("a", "a")
+    assert_equal [[], []], spans.call("", "")
+    # Up to 2,000 words and spaces on both sides are compared.
+    text = "a " * 499
+    assert_equal [[[:equal, text], [:delete, "bb"], [:equal, " "]], [[:equal, text], [:insert, "cc"], [:equal, " "]]], spans.call("#{text}bb ", "#{text}cc ")
+    assert_equal [[[:delete, "#{text}bb x"]], [[:insert, "#{text}cc "]]], spans.call("#{text}bb x", "#{text}cc ")
+    assert_equal [[[:delete, text * 3]], []], spans.call(text * 3, "")
+  end
 end

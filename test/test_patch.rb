@@ -111,4 +111,43 @@ class PatchTest < Minitest::Test
     assert_equal ["a/f"], files.map(&:old_name)
     assert_raises(Porrima::PatchError) { Porrima::Patch.parse("diff --git a/one b/two\nold mode 100644\nnew mode 100755\n") }
   end
+
+  def test_errors_say_what_is_wrong
+    header = "--- a/f\n+++ b/f\n"
+    {
+      "text\n" => "malformed patch", "--- a/f\n" => "missing new file header", "--- a/f\n@@ -1 +1 @@\n" => "missing new file header",
+      "#{header}@@ nothing\n" => "malformed hunk header", "#{header}@@ -1,2 +1,2 @@\n a\n" => "truncated hunk", "#{header}@@ -1 +1 @@\n*a\n" => "truncated hunk",
+      "#{header}@@ -1,1 +1,2 @@\n a\n-b\n+c\n" => "hunk line count mismatch", "#{header}@@ -1,2 +1,1 @@\n a\n+b\n-c\n" => "hunk line count mismatch",
+      "diff --git a/one b/two\nold mode 100644\n" => "git header lacks file names", "diff --git \"a/x\"\nold mode 100644\n" => "git header lacks file names"
+    }.each { |patch, message| assert_equal message, assert_raises(Porrima::PatchError, patch) { Porrima::Patch.parse(patch) }.message }
+    assert_empty Porrima::Patch.parse("")
+    file = Porrima::Patch.parse("#{header}@@ -1 +1 @@\n-a\n+b\n").first
+    assert_equal "hunk no longer applies", assert_raises(Porrima::PatchError) { file.apply("x\n") }.message
+    created = Porrima::Patch.parse("--- /dev/null\n+++ b/f\n@@ -0,0 +1 @@\n+a\n").first
+    assert_equal "new file already has content", assert_raises(Porrima::PatchError) { created.apply("x") }.message
+    assert_equal "deleted file still has content", assert_raises(Porrima::PatchError) { created.revert("a\nb\n") }.message
+    assert_equal "", created.revert("a\n")
+    binary = Porrima::Patch.parse("diff --git a/f b/f\nindex 1..2 100644\nGIT binary patch\nliteral 1\nx\n").first
+    assert_equal [true, "binary patch is not supported"], [binary.binary, assert_raises(Porrima::PatchError) { binary.apply("") }.message]
+  end
+
+  def test_names_in_headers
+    names = lambda do |old, new|
+      Porrima::Patch.parse("--- #{old}\n+++ #{new}\n@@ -1 +1 @@\n-a\n+b\n").first.then { |file| [file.old_name, file.new_name] }
+    end
+    assert_equal ["a/x y", "b/x"], names.call("a/x y\t2026-01-01 00:00:00", "b/x\t")
+    assert_equal ["a/\a\b\t\n\v\f\r\"\\", "b/é8"], names.call('"a/\a\b\t\n\v\f\r\"\\\\"', '"b/\303\2518"')
+    assert_equal ["a/x\\t", "b/x\""], names.call('a/x\t', 'b/x"')
+    copy = Porrima::Patch.parse("diff --git a/x b/y\nsimilarity index 100%\ncopy from x\ncopy to \"\\303\\251\"\n").first
+    assert_equal [:copied, "a/x", "b/é", false, []], [copy.kind, copy.old_name, copy.new_name, copy.binary, copy.hunks]
+  end
+
+  def test_text_around_the_files_is_ignored
+    patch = "From 1234 Mon Sep 17\nSubject: [PATCH] x\n\n---\n f | 2 +-\n\ndiff --git a/f b/f\nindex 1..2 100644\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n-- \n2.40.0\n\n" \
+      "diff --git a/g b/g\nold mode 100644\nnew mode 100755\nindex 1..2\n--- a/g\n+++ b/g\n@@ -2 +2 @@\n-c\n+d\n"
+    files = Porrima::Patch.parse(patch)
+    assert_equal [["a/f", 1, nil], ["a/g", 1, 0o100755]], files.map { |file| [file.old_name, file.hunks.length, file.new_mode] }
+    assert_equal ["b\n", "x\nd\n"], [files[0].apply("a\n"), files[1].apply("x\nc\n")]
+    assert_equal [2, 2], files[1].hunks[0].edits.map(&:old_line).first(1) + files[1].hunks[0].edits.map(&:new_line).last(1)
+  end
 end

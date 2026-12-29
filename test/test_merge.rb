@@ -12,6 +12,21 @@ class MergeTest < Minitest::Test
     assert_equal "new\n", Porrima::Merge.to_text(same)
   end
 
+  def test_a_block_moves_past_equal_lines_before_the_sides_are_compared
+    # Both sides add the method, which fits before and after the blank line.
+    base = "  def one\n    1\n  end\n\n  def three\n    3\n  end\nend\n"
+    ours = base.sub("\n\n", "\n\n  def two\n    2\n  end\n\n")
+    merged = ->(**texts) { Porrima::Merge.to_resolved_text(Porrima::Merge.three_way(**texts)) }
+    assert_equal ours.sub("3\n", "three\n"), merged.call(base: base, ours: ours, theirs: ours.sub("3\n", "three\n"))
+    assert_equal base.sub("3\n", "three\n"), merged.call(base: ours, ours: base, theirs: base.sub("3\n", "three\n"))
+    assert_equal ours, merged.call(base: base, ours: base, theirs: ours)
+    # The expected places are those of git merge-file.
+    {
+      ["a\n", "a\n\n", "a\nb\na\n"] => ["a\n", {base_start: 1, base_count: 0, base: "", ours: "\n", theirs: "b\na\n"}],
+      ["a\nb\na\n", "a\n\na\n", "a\n"] => ["a\n", {base_start: 2, base_count: 2, base: "b\na\n", ours: "\na\n", theirs: ""}]
+    }.each { |(before, left, right), sections| assert_equal sections, Porrima::Merge.three_way(base: before, ours: left, theirs: right).sections.map { |section| section.is_a?(String) ? section : section.to_h } }
+  end
+
   def test_nonoverlapping_changes_are_combined
     result = Porrima::Merge.three_way(base: "one\ntwo\nthree\n", ours: "ONE\ntwo\nthree\n", theirs: "one\ntwo\nTHREE\n")
     assert_predicate result, :clean?
@@ -210,5 +225,35 @@ class MergeTest < Minitest::Test
       ours: "a\nB ours\nc\nD ours\ne\n",
       theirs: "a\nB theirs\nc\nD theirs\ne\n"
     )
+  end
+
+  def test_errors_say_what_is_wrong
+    result = Porrima::Merge.three_way(base: "a\n", ours: "b\n", theirs: "c\n")
+    clean = Porrima::Merge.three_way(base: "a\n", ours: "b\n", theirs: "a\n")
+    conflict = ->(**changes) { Porrima::Merge::Conflict.new(base_start: 0, base_count: 0, base: "", ours: "", theirs: "", **changes) }
+    {
+      "sections must be an array" => -> { Porrima::Merge::Result.new("a") }, "sections must contain strings or conflicts" => -> { Porrima::Merge::Result.new([1]) },
+      "style must be :diff3 or :merge" => -> { Porrima::Merge.to_text(result, style: nil) }, "index must identify a conflict" => -> { Porrima::Merge.resolve(clean, 0, :ours) },
+      "invalid resolution choice" => -> { Porrima::Merge.resolve_all(result, nil) }, "result must be a Porrima::Merge::Result" => -> { Porrima::Merge.to_resolved_text("a") },
+      "merge result has unresolved conflicts" => -> { Porrima::Merge.to_resolved_text(result) }, "conflict must contain ours and theirs text" => -> { Porrima::Merge.conflict_inline(conflict.call(theirs: nil)) }
+    }.each { |message, action| assert_equal message, assert_raises(ArgumentError, &action).message }
+    [nil, %w[a b], ["a", "b", 1], "abc"].each { |labels| assert_equal "labels must contain ours, base, and theirs", assert_raises(ArgumentError) { Porrima::Merge.to_text(result, labels: labels) }.message }
+    assert_predicate Porrima::Merge::Result.new([conflict.call]).conflicts[0], :frozen?
+    [{base_start: -1}, {base_start: 1.0}, {base_count: -1}, {base_count: nil}, {base: nil}, {ours: :a}, {theirs: nil}].each do |changes|
+      assert_equal "invalid conflict", assert_raises(ArgumentError) { Porrima::Merge::Result.new([conflict.call(**changes)]) }.message
+    end
+  end
+
+  def test_choices_replace_only_their_conflict
+    result = separated_conflicts
+    resolved = Porrima::Merge.resolve(result, 1, :theirs_then_ours)
+    assert_equal [result.conflicts[0]], resolved.conflicts
+    assert_equal "a\nB ours\nc\nD theirs\nD ours\ne\n", Porrima::Merge.to_resolved_text(Porrima::Merge.resolve(resolved, 0, :ours))
+    removed = Porrima::Merge.three_way(base: "old\n", ours: "", theirs: "new")
+    assert_equal %w[new new], %i[ours_then_theirs theirs_then_ours].map { |choice| Porrima::Merge.to_resolved_text(Porrima::Merge.resolve_all(removed, choice)) }
+    region = removed.regions[0]
+    assert_equal [0, Porrima::Merge.to_text(removed, style: :merge).lines.length], [region.output_start, region.output_count]
+    assert_predicate removed.regions, :frozen?
+    assert_predicate region, :frozen?
   end
 end

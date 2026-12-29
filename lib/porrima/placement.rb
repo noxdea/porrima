@@ -142,7 +142,7 @@ module Porrima
         case byte
         when 32 then column += 1
         when 9 then column += 8 - column % 8
-        when 10..13 then nil
+        when 10, 13 then nil
         else return column
         end
         return MAX_INDENT if column >= MAX_INDENT

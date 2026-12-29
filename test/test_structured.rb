@@ -35,4 +35,19 @@ class StructuredTest < Minitest::Test
     assert changes.frozen?
     assert_empty Porrima::Structured.slides(%w[same], %w[same])
   end
+
+  def test_cells_with_nil_values_are_present
+    before, after = Sheet.new({[0, 0] => nil, [0, 1] => nil}, 1, 3), Sheet.new({[0, 0] => nil, [0, 2] => nil}, 1, 3)
+    assert_equal [[:removed, 0, 1], [:added, 0, 2]], Porrima::Structured.sheet(before, after).map { |change| [change.kind, change.row, change.column] }
+    assert_equal [:added], Porrima::Structured.sheet(Sheet.new({}, 0, 3), Sheet.new({[0, 0] => 1}, 1, 1)).map(&:kind)
+    assert_equal [:removed], Porrima::Structured.sheet(Sheet.new({[0, 0] => 1}, 1, 1), Sheet.new({}, 3, 0)).map(&:kind)
+    assert Porrima::Structured.sheet(before, after).all?(&:frozen?)
+  end
+
+  def test_slides_without_a_block_and_at_the_start
+    changes = Porrima::Structured.slides([:a, :b], [:new, :a, :b])
+    assert_equal [{kind: :added, old_index: nil, new_index: 0, before: nil, after: :new}], changes.map(&:to_h)
+    assert_equal [{kind: :removed, old_index: 0, new_index: nil, before: :a, after: nil}], Porrima::Structured.slides([:a, :b], [:b]).map(&:to_h)
+    assert changes.all?(&:frozen?)
+  end
 end
